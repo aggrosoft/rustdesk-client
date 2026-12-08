@@ -5,7 +5,7 @@ Der Compose-Stack im Repository-Root betreibt den RustDesk-OSS-ID-Server (`hbbs`
 ## Coolify
 
 - Private GitHub Repository: `aggrosoft/rustdesk-client`
-- Branch: `remote-download-site` (nach dem Merge: `main`)
+- Branch: `main`
 - Build Pack: Docker Compose
 - Base Directory: `/`
 - Compose file: `/compose.yaml`
