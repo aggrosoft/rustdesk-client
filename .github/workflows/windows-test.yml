@@ -1,6 +1,14 @@
 name: Windows test build (RustDesk OSS 1.5.4)
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'branding/**'
+      - '.github/workflows/windows-test.yml'
+concurrency:
+  group: windows-client-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 env:
