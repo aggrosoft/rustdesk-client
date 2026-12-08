@@ -26,7 +26,7 @@ RustDesk ist AGPL-3.0-lizenziert. Bei Bereitstellung eines modifizierten Clients
 ## Build und Updates
 
 - `Windows test build` ist ein manuell gestarteter, unsigned Testbuild mit fest auf RustDesk 1.5.0 gesetzter Quellversion.
-- `branding/apply.py` erzeugt die visuellen Assets und passt ausschließlich die Darstellung an. Das Logo stammt aus der offiziellen Website (`aggrosoft.de`), die CI prüft Typ und Abmessungen. Für reproduzierbare Releases sollte eine verifizierte Kopie des Logos eingecheckt werden.
+- `branding/apply.py` erzeugt die visuellen Assets und passt ausschließlich die Darstellung an. Der Build liest das eingecheckte Original aus `branding/aggrosoft-logo.png` und erwartet eine PNG mit 953 × 225 Pixeln. Fehlt die Datei, schlägt der Build bewusst fehl; es gibt keinen externen Download und keinen URL-Fallback.
 - `Check upstream RustDesk release` prüft montags und auf manuellen Aufruf, ob ein neuer stabiler Upstream-Release verfügbar ist. Eine Abweichung wird als fehlgeschlagener Check gemeldet. Es wird nichts automatisch gebaut, verteilt oder auf Kundengeräten installiert.
 - Bei neuer Version: Release Notes und Upstream-Build-Abhängigkeiten prüfen, Quellversion/Build-Pin aktualisieren, Testbuild durchführen und erst nach Freigabe veröffentlichen.
 - Die normale RustDesk-Updateanzeige wird nicht verändert. Einen offiziellen Standardclient nicht als Ersatz für die individuell konfigurierte Kunden-EXE verteilen.
@@ -34,4 +34,4 @@ RustDesk ist AGPL-3.0-lizenziert. Bei Bereitstellung eines modifizierten Clients
 
 ## Status
 
-Branding und Upstream-Check sind vorbereitet; die gebrandete Windows-EXE muss noch gebaut und getestet werden.
+Branding und Upstream-Check sind vorbereitet; die lokale Logo-PNG muss noch eingecheckt werden. Die gebrandete Windows-EXE muss anschließend gebaut und getestet werden.
