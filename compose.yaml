@@ -1,0 +1,39 @@
+services:
+  hbbs:
+    image: rustdesk/rustdesk-server:latest
+    command: hbbs -r remote.aggrosoft.de:21117
+    restart: unless-stopped
+    volumes:
+      - /srv/aggrosoft-remote/rustdesk:/root
+    ports:
+      - "21115:21115/tcp"
+      - "21116:21116/tcp"
+      - "21116:21116/udp"
+    depends_on:
+      - hbbr
+    exclude_from_hc: true
+
+  hbbr:
+    image: rustdesk/rustdesk-server:latest
+    command: hbbr
+    restart: unless-stopped
+    volumes:
+      - /srv/aggrosoft-remote/rustdesk:/root
+    ports:
+      - "21117:21117/tcp"
+    exclude_from_hc: true
+
+  download:
+    build:
+      context: .
+      dockerfile: remote-download/Dockerfile
+    restart: unless-stopped
+    expose:
+      - "80"
+    volumes:
+      - /srv/aggrosoft-remote/downloads:/srv/downloads:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
