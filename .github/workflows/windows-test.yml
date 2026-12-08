@@ -165,6 +165,19 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Checkout Aggrosoft branding
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          path: _aggrosoft
+          persist-credentials: false
+
+      - name: Apply visual branding
+        shell: bash
+        run: |
+          python -m pip install "Pillow>=12,<13"
+          python _aggrosoft/branding/apply.py .
+          git diff --stat
+
       - name: Configure server defaults (no access policy changes)
         shell: bash
         run: |
