@@ -4,7 +4,7 @@ services:
     command: hbbs -r remote.aggrosoft.de:21117
     restart: unless-stopped
     volumes:
-      - /srv/aggrosoft-remote/rustdesk:/root
+      - rustdesk-data:/root
     ports:
       - "21115:21115/tcp"
       - "21116:21116/tcp"
@@ -18,7 +18,7 @@ services:
     command: hbbr
     restart: unless-stopped
     volumes:
-      - /srv/aggrosoft-remote/rustdesk:/root
+      - rustdesk-data:/root
     ports:
       - "21117:21117/tcp"
     exclude_from_hc: true
@@ -31,9 +31,13 @@ services:
     expose:
       - "80"
     volumes:
-      - /srv/aggrosoft-remote/downloads:/srv/downloads:ro
+      - downloads-data:/srv/downloads:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 3
+
+volumes:
+  rustdesk-data:
+  downloads-data:
