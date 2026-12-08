@@ -5,10 +5,9 @@ No connection, permission, authentication, consent, IPC or update logic is chang
 from pathlib import Path
 from io import BytesIO
 import argparse
-import urllib.request
 from PIL import Image, ImageDraw, ImageOps
 
-LOGO_URL = "https://aggrosoft.de/media/6f/09/ff/1785489324/aggrosoft%20logo3.png?ts=1785489324"
+LOGO_PATH = Path(__file__).resolve().parent / "aggrosoft-logo.png"
 BRAND_LIME = "#9AC31C"
 BRAND_NAVY = "#060F18"
 # Darker brand green for UI controls with white foreground text.
@@ -23,15 +22,11 @@ def replace_once(path, old, new):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("source", type=Path)
-    parser.add_argument("--logo", type=Path, help="Optional reviewed local copy of the official company logo")
+    parser.add_argument("--logo", type=Path, default=LOGO_PATH, help="Local, versioned logo asset")
     args = parser.parse_args()
     source = args.source.resolve()
     assets = source / "flutter/assets"
-    if args.logo:
-        data = args.logo.read_bytes()
-    else:
-        with urllib.request.urlopen(LOGO_URL, timeout=30) as response:
-            data = response.read(5_000_001)
+    data = args.logo.read_bytes()
     if len(data) > 5_000_000:
         raise RuntimeError("Logo is unexpectedly large")
     with Image.open(BytesIO(data)) as opened:
