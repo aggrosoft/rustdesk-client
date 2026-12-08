@@ -34,4 +34,4 @@ RustDesk ist AGPL-3.0-lizenziert. Bei Bereitstellung eines modifizierten Clients
 
 ## Status
 
-Branding und Upstream-Check sind vorbereitet; die lokale Logo-PNG muss noch eingecheckt werden. Die gebrandete Windows-EXE muss anschließend gebaut und getestet werden.
+Branding, lokale Logo-PNG und Upstream-Check sind vorbereitet. Die gebrandete Windows-EXE muss noch gebaut und getestet werden.
