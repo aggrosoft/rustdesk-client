@@ -1,7 +1,7 @@
 :root { color-scheme: dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #060f18; color: #eef1f3; line-height: 1.55; }
 * { box-sizing: border-box; }
 body { margin: 0; }
-.shell { max-width: 760px; padding: 40px 22px 28px; margin: 0 auto; }
+.shell { max-width: 880px; padding: 40px 22px 28px; margin: 0 auto; }
 header { padding: 0 0 28px; }
 header img { width: min(265px, 85%); height: auto; display: block; }
 .panel { padding: clamp(22px, 5vw, 42px); border: 1px solid #293844; border-radius: 18px; background: #102030; }
@@ -15,6 +15,19 @@ h2 { margin: 28px 0 12px; font-size: 1.25rem; }
 .button[hidden] { display: none; }
 a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
 a { color: #b6dd46; }
-ol { margin: 0; padding-left: 1.5rem; } li { padding-left: .2rem; margin-bottom: 8px; }
+.guide-caption { margin-top: 0; color: #b7c5ce; font-size: .89rem; }
+.steps { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 280px); gap: 20px; align-items: center; padding: 18px 0; border-bottom: 1px solid #344554; }
+.step:last-child { border-bottom: 0; }
+.step-copy { display: grid; grid-template-columns: 32px minmax(0,1fr); align-items: start; gap: 12px; }
+.step-number { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #9ac31c; color: #101907; font-size: .95rem; font-weight: 800; }
+.step h3 { margin: 2px 0 7px; font-size: 1.08rem; }
+.step p { margin: 0; color: #c2cbd0; font-size: .95rem; }
+.step-visual { width: 100%; height: auto; display: block; font-family: system-ui, sans-serif; }
+code { font: inherit; font-weight: 650; overflow-wrap: anywhere; color: #e9f2f6; }
+kbd { display: inline-block; font: inherit; font-size: .85em; background: #273f50; border: 1px solid #546774; border-radius: 4px; padding: 0 5px; color: #eef1f3; }
+.security-note { margin: 18px 0 0; border-left: 3px solid #d6bb68; background: #293128; border-radius: 8px; padding: 14px 16px; }
+.security-note p { color: #e0e1d5; margin: 5px 0 0; font-size: .9rem; }
+@media (max-width: 680px) { .step { grid-template-columns: 1fr; gap: 14px; } .step-visual { max-width: 320px; margin-inline: auto; } }
 .note { border-top: 1px solid #354451; padding-top: 18px; font-size: .9rem; margin-bottom: 0; }
 footer { display: flex; flex-wrap: wrap; gap: 10px 20px; margin-top: 25px; font-size: .8rem; }
