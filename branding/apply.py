@@ -1,11 +1,13 @@
 """Apply Aggrosoft's visual identity to a checked-out RustDesk OSS source tree.
 
-No connection, permission, authentication, consent, IPC or update logic is changed.
+No connection, permission, authentication or consent logic is changed.
+Visible titles and their existing window lookup labels stay consistent; the
+upstream release notice points to Aggrosoft rather than the stock installer.
 """
 from pathlib import Path
 from io import BytesIO
 import argparse
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageOps
 
 LOGO_PATH = Path(__file__).resolve().parent / "aggrosoft-logo.png"
 BRAND_LIME = "#9AC31C"
@@ -40,16 +42,12 @@ def main():
     for name in ("logo.png", "logo_light.png", "logo_dark.png"):
         banner.save(assets / name)
 
-    # A legible companion app icon: monitor and A monogram. The original
-    # horizontal wordmark is retained in the application, not squeezed into an ICO.
-    icon = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(icon)
-    draw.rounded_rectangle((20, 20, 492, 492), radius=104, fill=BRAND_NAVY)
-    draw.rounded_rectangle((81, 100, 431, 356), radius=33, outline=BRAND_LIME, width=27)
-    draw.line([(256,356),(256,413)], fill=BRAND_LIME, width=24)
-    draw.rounded_rectangle((179,399,333,425), radius=12, fill=BRAND_LIME)
-    draw.line([(180,290),(256,152),(332,290)], fill=BRAND_LIME, width=29, joint="curve")
-    draw.line([(211,241),(301,241)], fill=BRAND_LIME, width=25)
+    # Use the actual company emblem from the supplied horizontal wordmark.
+    emblem = logo.crop((0, 0, 215, 225))
+    emblem = emblem.crop(emblem.getbbox())
+    icon = Image.new("RGBA", (512, 512), BRAND_NAVY)
+    mark = ImageOps.contain(emblem, (426, 426), Image.Resampling.LANCZOS)
+    icon.alpha_composite(mark, ((512-mark.width)//2, (512-mark.height)//2))
     icon.save(assets / "icon.png")
     icon.save(source / "flutter/windows/runner/resources/app_icon.ico", sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])
     theme = source / "flutter/lib/common.dart"
@@ -63,7 +61,21 @@ def main():
     resource = source / "flutter/windows/runner/Runner.rc"
     replace_once(resource, '"RustDesk Remote Desktop"', '"Aggrosoft Fernwartung (RustDesk)"')
     replace_once(resource, '"ProductName", "RustDesk"', '"ProductName", "Aggrosoft Fernwartung (RustDesk)"')
-    print("Brand assets updated; original RustDesk functionality and identification preserved.")
+    replace_once(source / "flutter/lib/common.dart", "primary: Colors.blue, secondary: accent, background: grayBg", "primary: accent, secondary: accent, background: grayBg")
+    replace_once(source / "flutter/lib/common.dart", "primary: Colors.blue,\n      secondary: accent,", "primary: Color(0xFF9AC31C),\n      secondary: accent,")
+    replace_once(source / "flutter/lib/common.dart", "idColor = Color(0xFF00B6F0)", "idColor = Color(0xFF719B00)")
+    replace_once(source / "flutter/lib/common.dart", "final name = bind.mainGetAppNameSync();", "const name = 'Aggrosoft Fernwartung (RustDesk)';")
+    replace_once(source / "flutter/lib/desktop/widgets/tabbar_widget.dart", "unSelectedTabIconColor: Color.fromARGB(255, 162, 203, 241)", "unSelectedTabIconColor: Color.fromARGB(255, 105, 124, 66)")
+    replace_once(source / "flutter/lib/desktop/widgets/tabbar_widget.dart", "static const dark = TabbarTheme(\n      selectedTabIconColor: MyTheme.accent,\n      unSelectedTabIconColor: Color.fromARGB(255, 30, 65, 98),", "static const dark = TabbarTheme(\n      selectedTabIconColor: Color(0xFF9AC31C),\n      unSelectedTabIconColor: Color.fromARGB(255, 158, 174, 125),")
+    replace_once(source / "flutter/lib/desktop/widgets/tabbar_widget.dart", "\"RustDesk\",\n                              style: TextStyle(fontSize: 13)", "\"Aggrosoft Fernwartung (RustDesk)\",\n                              style: TextStyle(fontSize: 13)")
+    replace_once(source / "flutter/lib/main.dart", ": bind.mainGetAppNameSync(),\n          theme: MyTheme.lightTheme,", ": 'Aggrosoft Fernwartung (RustDesk)',\n          theme: MyTheme.lightTheme,")
+    replace_once(source / "flutter/windows/runner/main.cpp", "  // Uri links dispatch\n  HWND hwnd", "  // The display title and existing window lookup must agree.\n  app_name = L\"Aggrosoft Fernwartung (RustDesk)\";\n\n  // Uri links dispatch\n  HWND hwnd")
+    replace_once(source / "src/core_main.rs", "&crate::platform::FLUTTER_RUNNER_WIN32_WINDOW_CLASS,\n            &crate::get_app_name(),", "&crate::platform::FLUTTER_RUNNER_WIN32_WINDOW_CLASS,\n            \"Aggrosoft Fernwartung (RustDesk)\",")
+    replace_once(source / "flutter/lib/desktop/pages/desktop_home_page.dart", "      final isToUpdate = (isWindows || isMacOS) && bind.mainIsInstalled();\n      String btnText = isToUpdate ? 'Update' : 'Download';\n      GestureTapCallback onPressed = () async {\n        final Uri url = Uri.parse('https://rustdesk.com/download');\n        await launchUrl(url);\n      };\n      if (isToUpdate) {\n        onPressed = () {\n          handleUpdate(updateUrl);\n        };\n      }\n      return buildInstallCard(\n          \"Status\",\n          \"${translate(\"new-version-of-{${bind.mainGetAppNameSync()}}-tip\")} (${bind.mainGetNewVersion()}).\",\n          btnText,\n          onPressed,\n          closeButton: true,\n          help: isToUpdate ? 'Changelog' : null,\n          link: isToUpdate\n              ? 'https://github.com/rustdesk/rustdesk/releases/tag/${bind.mainGetNewVersion()}'\n              : null);\n    }\n", "      // Preserve the upstream version notice; obtain the branded client\n      // only through Aggrosoft. Never install the stock upstream download.\n      return buildInstallCard(\n          \"Status\",\n          \"${translate(\"new-version-of-{RustDesk}-tip\")} (${bind.mainGetNewVersion()}).\\nAggrosoft-Update: aggrosoft.de\",\n          'Aggrosoft',\n          () async => launchUrl(Uri.parse('https://aggrosoft.de/')),\n          closeButton: true,\n          isBrandUpdate: true,\n          help: 'Changelog',\n          link: 'https://github.com/rustdesk/rustdesk/releases/tag/${bind.mainGetNewVersion()}');\n    }\n")
+    replace_once(source / "flutter/lib/desktop/pages/desktop_home_page.dart", "String? closeOption}) {", "String? closeOption,\n      bool isBrandUpdate = false}) {")
+    replace_once(source / "flutter/lib/desktop/pages/desktop_home_page.dart", "colors: [\n                  Color.fromARGB(255, 226, 66, 188),\n                  Color.fromARGB(255, 244, 114, 124),\n                ],", "colors: isBrandUpdate\n                    ? [Color(0xFF060F18), Color(0xFF374F0C)]\n                    : [\n                        Color.fromARGB(255, 226, 66, 188),\n                        Color.fromARGB(255, 244, 114, 124),\n                      ],")
+    replace_once(source / "flutter/windows/runner/Runner.rc", "\"CompanyName\", \"Purslane Tech Pte. Ltd.\"", "\"CompanyName\", \"Aggrosoft GmbH\"")
+    print("Aggrosoft visual assets and reviewed update link applied; original access controls preserved.")
 
 if __name__ == "__main__":
     main()
