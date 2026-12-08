@@ -190,7 +190,7 @@ jobs:
           from pathlib import Path
           p = Path("libs/hbb_common/src/config.rs")
           original = "pub static ref DEFAULT_SETTINGS: RwLock<HashMap<String, String>> = Default::default();"
-          replacement = 'pub static ref DEFAULT_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([("custom-rendezvous-server".into(), "remote.aggrosoft.de".into()), ("relay-server".into(), "remote.aggrosoft.de".into()), ("key".into(), "G97tMgy68zPBKIRcraELx323EKB2aU6Sm7QjyhcFtWo=".into())]));'
+          replacement = 'pub static ref DEFAULT_SETTINGS: RwLock<HashMap<String, String>> = RwLock::new(HashMap::from([("custom-rendezvous-server".into(), "remote.aggrosoft.de".into()), ("relay-server".into(), "remote.aggrosoft.de".into()), ("key".into(), "9J3m89lVE2gQXoVVkYBuC0IhNlpnZcLTV1ySFYjNTvg=".into())]));'
           data = p.read_text(encoding="utf-8")
           assert data.count(original) == 1, "Upstream config changed; review manually"
           p.write_text(data.replace(original, replacement), encoding="utf-8")
