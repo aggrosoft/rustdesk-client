@@ -13,13 +13,13 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
-      - name: Compare latest stable release with build pin
+      - name: Compare latest stable release with served original client
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          pin=$(sed -nE 's/^  VERSION: "([^"]+)".*/\1/p' .github/workflows/windows-test.yml)
+          pin=$(sed -nE 's/^# rustdesk-version: ([0-9.]+)$/\1/p' remote-download/Dockerfile)
           test -n "$pin"
           latest=$(gh api repos/rustdesk/rustdesk/releases/latest --jq .tag_name)
           test -n "$latest"
@@ -30,6 +30,6 @@ jobs:
             echo "- Review: https://github.com/rustdesk/rustdesk/releases/latest"
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "${latest#v}" != "${pin#v}" ]; then
-            echo "::error::New upstream release $latest; review release notes, build dependencies, branding patch and connection/consent tests before updating."
+            echo "::error::New upstream release $latest; review release notes, update original EXE and pinned SHA-256, and test connection/consent before redeploying."
             exit 1
           fi
