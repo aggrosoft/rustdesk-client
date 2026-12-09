@@ -2,11 +2,19 @@ name: Publish verified customer release
 on:
   release:
     types: [published]
+  workflow_run:
+    workflows: ["Windows test build (RustDesk OSS 1.5.4)"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
+      run_id:
+        description: Successful main build ID (creates a release from a signed artifact)
+        required: false
+        type: string
       tag:
-        description: Published immutable signed customer release tag
-        required: true
+        description: Existing published immutable signed release tag (verify again)
+        required: false
         type: string
 permissions:
   contents: read
@@ -15,18 +23,58 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify-and-publish:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && vars.RELEASE_SIGNER_THUMBPRINT != '')
     runs-on: windows-2022
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      BUILD_RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
       EXPECTED_SIGNER: ${{ vars.RELEASE_SIGNER_THUMBPRINT }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           ref: main
+      - name: Create GitHub release from a signed build
+        if: env.BUILD_RUN_ID != ''
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:BUILD_RUN_ID -notmatch '^[0-9]+$') { throw 'Invalid build run ID' }
+          if ($env:RELEASE_TAG) { throw 'Specify either build run ID or existing release tag, not both' }
+          $expected = ($env:EXPECTED_SIGNER -replace '\s', '').ToUpperInvariant()
+          if ($expected -notmatch '^[A-F0-9]{40}$') { throw 'Configure approved publisher certificate thumbprint first' }
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:BUILD_RUN_ID" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot retrieve build run' }
+          if ($run.workflow_id -ne 445237161 -or $run.head_branch -cne 'main' -or $run.head_repository.full_name -cne $env:GITHUB_REPOSITORY -or $run.status -ne 'completed' -or $run.conclusion -ne 'success' -or $run.head_sha -notmatch '^[a-f0-9]{40}$') {
+            throw 'Only successful trusted main client builds are eligible'
+          }
+          if ($run.name -notmatch '^Windows test build \(RustDesk OSS ([0-9]+\.[0-9]+\.[0-9]+)\)$') { throw 'Unexpected build version' }
+          $version = $Matches[1]
+          $tag = "v$version-build-$($run.run_number)"
+          $tmp = Join-Path $env:RUNNER_TEMP 'signed-build'
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          gh run download $env:BUILD_RUN_ID --repo $env:GITHUB_REPOSITORY --name 'Aggrosoft-Fernwartung-windows-x64' --dir $tmp
+          if ($LASTEXITCODE -ne 0) { throw 'Build artifact unavailable' }
+          $exe = Join-Path $tmp 'Aggrosoft-Fernwartung.exe'
+          $sig = Get-AuthenticodeSignature -LiteralPath $exe
+          # Do not run the artifact. Verify trust and approved publisher before creating the release.
+          if ($sig.Status -ne 'Valid' -or $sig.SignatureType -ne 'Authenticode' -or -not $sig.SignerCertificate -or $sig.SignerCertificate.Thumbprint.ToUpperInvariant() -cne $expected) {
+            throw 'The build is not signed by the approved publisher; no public release created'
+          }
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          # Re-running is safe: the next verification step checks the existing immutable asset hash.
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName 2>$null | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag $exe --repo $env:GITHUB_REPOSITORY --target $run.head_sha --title "Aggrosoft Fernwartung $version (Build $($run.run_number))" --notes "Verified signed Windows customer build. Corresponding build recipe: https://github.com/$env:GITHUB_REPOSITORY/tree/$($run.head_sha)"
+            if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed' }
+          }
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+          "EXPECTED_BUILD_HASH=$hash" >> $env:GITHUB_ENV
+
       - name: Verify approved immutable release
         shell: pwsh
         run: |
@@ -47,6 +95,7 @@ jobs:
           $exe = Join-Path $tmp 'Aggrosoft-Fernwartung.exe'
           $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
           if (("sha256:" + $hash) -cne $asset[0].digest.ToLowerInvariant()) { throw 'Asset digest mismatch' }
+          if ($env:EXPECTED_BUILD_HASH -and $hash -cne $env:EXPECTED_BUILD_HASH) { throw 'Release asset differs from verified build' }
           $sig = Get-AuthenticodeSignature -LiteralPath $exe
           if ($sig.Status -ne 'Valid' -or $sig.SignatureType -ne 'Authenticode' -or -not $sig.SignerCertificate) { throw 'A valid embedded Authenticode signature is required' }
           if ($sig.SignerCertificate.Thumbprint.ToUpperInvariant() -cne $expected) { throw 'Release was not signed by the approved publisher certificate' }
