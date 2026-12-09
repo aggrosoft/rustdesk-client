@@ -1,0 +1,74 @@
+name: Publish verified customer release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published immutable signed customer release tag
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: verified-customer-release
+  cancel-in-progress: false
+jobs:
+  verify-and-publish:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      EXPECTED_SIGNER: ${{ vars.RELEASE_SIGNER_THUMBPRINT }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: main
+      - name: Verify approved immutable release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RELEASE_TAG -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$') { throw 'Invalid release tag' }
+          $expected = ($env:EXPECTED_SIGNER -replace '\s', '').ToUpperInvariant()
+          if ($expected -notmatch '^[A-F0-9]{40}$') { throw 'Configure RELEASE_SIGNER_THUMBPRINT with the approved code-signing certificate thumbprint' }
+          $release = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$env:RELEASE_TAG" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot retrieve release' }
+          if ($release.draft -or $release.prerelease -or -not $release.immutable) { throw 'Only published, stable, immutable customer releases are eligible' }
+          $asset = @($release.assets | Where-Object { $_.name -ceq 'Aggrosoft-Fernwartung.exe' })
+          if ($asset.Count -ne 1 -or $asset[0].state -ne 'uploaded' -or $asset[0].size -le 0) { throw 'Missing unique customer EXE' }
+          if ($asset[0].digest -notmatch '^sha256:[a-fA-F0-9]{64}$') { throw 'Release asset digest missing' }
+          $tmp = Join-Path $env:RUNNER_TEMP 'customer-release-verification'
+          New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+          gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --pattern 'Aggrosoft-Fernwartung.exe' --dir $tmp
+          if ($LASTEXITCODE -ne 0) { throw 'Release download failed' }
+          $exe = Join-Path $tmp 'Aggrosoft-Fernwartung.exe'
+          $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          if (("sha256:" + $hash) -cne $asset[0].digest.ToLowerInvariant()) { throw 'Asset digest mismatch' }
+          $sig = Get-AuthenticodeSignature -LiteralPath $exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignatureType -ne 'Authenticode' -or -not $sig.SignerCertificate) { throw 'A valid embedded Authenticode signature is required' }
+          if ($sig.SignerCertificate.Thumbprint.ToUpperInvariant() -cne $expected) { throw 'Release was not signed by the approved publisher certificate' }
+          # No executable is run or copied into the repository. Only verified release metadata is published.
+          $manifest = [ordered]@{
+            available = $true
+            tag = $release.tag_name
+            sha256 = $hash
+            publishedAt = $release.published_at
+            signerThumbprint = $expected
+          }
+          $previous = Get-Content -Raw 'remote-download/release.json' | ConvertFrom-Json
+          if ($previous.available -and ([DateTimeOffset]$release.published_at -lt [DateTimeOffset]$previous.publishedAt)) {
+            throw 'Refusing to overwrite a newer approved release with an older one'
+          }
+          $manifest | ConvertTo-Json | Set-Content -LiteralPath 'remote-download/release.json' -Encoding utf8NoBOM
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- remote-download/release.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { Write-Host 'Release already published'; exit 0 }
+          git commit -m "Publish verified customer release $env:RELEASE_TAG"
+          if ($LASTEXITCODE -ne 0) { throw 'Manifest commit failed' }
+          git push origin HEAD:main
+          if ($LASTEXITCODE -ne 0) { throw 'Manifest publication failed; rerun after checking main' }
